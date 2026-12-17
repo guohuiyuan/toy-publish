@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.exe
+*.zip
+.toy-publish/
+receipts/
+publish*.json
+!publish.example.json
+config.local.json

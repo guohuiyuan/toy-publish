@@ -1,0 +1,16 @@
+{
+  "bilibili": {
+    "title": "像素钓鱼",
+    "slug": "my-pixel-fishing",
+    "category": "GAME",
+    "zip": "bilibili/game.zip",
+    "cover": "cover.jpg",
+    "icon": "icon.png"
+  },
+  "douyin": {
+    "title": "像素钓鱼",
+    "zip": "douyin/game.zip",
+    "cover": "vertical.jpg",
+    "topics": ["钓鱼游戏", "像素风", "休闲小游戏"]
+  }
+}
