@@ -12,5 +12,15 @@
     "zip": "douyin/game.zip",
     "cover": "vertical.jpg",
     "topics": ["钓鱼游戏", "像素风", "休闲小游戏"]
+  },
+  "xiaohongshu": {
+    "title": "像素钓鱼",
+    "zip": "xiaohongshu/app.zip",
+    "version": "1.0.0",
+    "icon": "icon.png",
+    "cover": "cover.jpg",
+    "slogan": "试试今天能钓到哪条鱼",
+    "categories": [],
+    "authorizations": []
   }
 }

@@ -1,4 +1,4 @@
 interface:
-  display_name: "双平台互动作品上传"
-  short_description: "核对 B 站 Toy 和抖音小站的素材、上传包、生成预览并记录回执"
-  default_prompt: "使用 $toy-publish 校验发布工程，默认通过官方 CLI 按授权上传 B 站 Toy 或抖音小站，逐个作品准备并核对抖音话题，保留预览回执。"
+  display_name: "三平台互动作品上传"
+  short_description: "核对 B 站 Toy、抖音小站和小红书小工具的素材、上传包、生成预览并记录回执"
+  default_prompt: "使用 $toy-publish 校验发布工程，默认通过官方 CLI 按授权上传 B 站 Toy、抖音小站或小红书小工具，逐个作品准备并核对抖音话题，保留预览回执。"
