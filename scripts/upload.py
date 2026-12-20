@@ -1,6 +1,7 @@
 """Create a plan, validate a local bundle or upload a single explicitly selected work."""
 import argparse, datetime, hashlib, json, os, pathlib, shutil, stat, subprocess, sys, zipfile
 from pathlib import Path
+import receipts as receipt_store
 import xiaohongshu as xhs
 
 def digest(path):
@@ -169,9 +170,7 @@ def dispatch(cmd,base,file,channel,target,title):
     payload=result.get('data') or result
     receipt={k:payload[k] for k in ['id','task_id','task','version','status','preview_url','url'] if k in payload and isinstance(payload[k],(str,int))}
     stamp.update(state='returned',result=receipt)
-    tmp=record.with_suffix('.tmp')
-    tmp.write_text(json.dumps(stamp,ensure_ascii=False,indent=2),encoding='utf8')
-    tmp.replace(record)
+    receipt_store.finish(record, stamp)
     print(json.dumps(receipt,ensure_ascii=False) if receipt else '请上平台核实结果，勿直接重试')
 
 if __name__=='__main__':

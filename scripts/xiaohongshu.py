@@ -7,9 +7,11 @@ import os
 import posixpath
 import re
 import shutil
+import subprocess
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
+import receipts as receipt_store
 from urllib.parse import unquote, urlsplit
 
 TYPES = {".html", ".js", ".css", ".json", ".png", ".jpg", ".jpeg",
@@ -89,7 +91,76 @@ def inspect(archive, total):
         raise ValueError("请在 index.html 添加 viewport 元信息")
 
 
+def wsl_command():
+    file = Path.home() / ".toy-publish" / "xhs-wsl.json"
+    if os.name != "nt" or not file.is_file():
+        return None
+    cfg = json.loads(file.read_text("utf-8-sig"))
+    distro, path = cfg["distro"], cfg["executable"]
+    if not re.fullmatch(r"[\w][\w.-]*", distro) or not path.startswith("/"):
+        raise ValueError("请核对 xhs-wsl.json 的发行版和 Linux 可执行文件绝对路径")
+    return ["wsl.exe", "-d", distro, "--exec", path]
+
+
+def arguments(command, args):
+    args = list(args)
+    if command[0] == "wsl.exe":
+        if "--file" in args:
+            i = args.index("--file") + 1
+            args[i] = subprocess.check_output(
+                [*command[:-1], "wslpath", "-a", str(Path(args[i]).resolve())],
+                stderr=subprocess.PIPE, timeout=30).decode().strip()
+        for key in ("env", "source"):
+            value = os.getenv("REDMINITOOL_" + key.upper())
+            if value:
+                args.extend(["--" + key, value])
+    return [*command, *args, "--json"]
+
+
+def request(command, args, cli, root):
+    reply = cli(arguments(command, args), root)
+    if reply.get("ok") is not True or not isinstance(reply.get("data"), dict):
+        raise RuntimeError("小红书 CLI 未确认操作，请核对版本与平台记录")
+    return reply["data"]
+
+
+def apps(invoke):
+    page, seen = 1, set()
+    while True:
+        data = invoke("list", "--page-num", str(page), "--page-size", "100")
+        rows = data["apps"]
+        for row in rows:
+            if not row.get("appId") or row["appId"] in seen:
+                raise RuntimeError("小红书列表分页异常，请重新核对作品")
+            seen.add(row["appId"])
+            yield row
+        if len(seen) >= int(data["total"]):
+            return
+        if not rows:
+            raise RuntimeError("小红书作品列表不完整")
+        page += 1
+
+
+def check_target(fields, invoke):
+    if "appId" not in fields:
+        for row in apps(invoke):
+            if row["appName"].strip() == fields["appName"]:
+                raise ValueError(f"已有同名小工具 {row['appId']}，更新请核对 id 和版本")
+        return
+    status = invoke("status", "--app-id", fields["appId"])
+    if status.get("appId") != fields["appId"]:
+        raise RuntimeError("待更新的小红书作品 ID 不匹配")
+    current = status.get("version", "")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", current):
+        raise RuntimeError("无法核对小红书线上版本")
+    if tuple(map(int, fields["version"].split("."))) <= tuple(map(int, current.split("."))):
+        raise ValueError(f"小红书当前版本为 {current}，请核对回执，更新须递增版本号")
+
+
 def executable():
+    wsl = wsl_command()
+    if wsl:
+        return wsl
     # Run npm's JavaScript entry directly on Windows, without a cmd shell.
     name = shutil.which("redminitool")
     if name and Path(name).suffix.lower() not in (".cmd", ".bat"):
@@ -162,9 +233,7 @@ def once(owner, action, fingerprint, send):
     print("回执", record, flush=True)
     result = send()
     stamp.update(state="returned", result=result)
-    tmp = record.with_suffix(".tmp")
-    tmp.write_text(json.dumps(stamp, ensure_ascii=False, indent=2), "utf8")
-    tmp.replace(record)
+    receipt_store.finish(record, stamp)
     return result
 
 
@@ -191,10 +260,7 @@ def run(conf, base, package, upload, preview, submit, cli_check, cli):
     command = executable()
 
     def invoke(*args):
-        reply = cli([*command, *args, "--json"], base)
-        if reply.get("ok") is not True or not isinstance(reply.get("data"), dict):
-            raise RuntimeError("小红书 CLI 未确认操作，请核对版本与平台记录")
-        return reply["data"]
+        return request(command, args, cli, base)
 
     def parameters(body, flag):
         with tempfile.TemporaryDirectory(prefix="toy-xhs-") as folder:
@@ -231,10 +297,7 @@ def run(conf, base, package, upload, preview, submit, cli_check, cli):
         for key in ("categories", "authorizations"):
             if set(fields[key]) - {item["code"] for item in config[key]}:
                 raise ValueError(f"请根据 redminitool config 核对 {key}")
-        if "appId" in fields:
-            status = invoke("status", "--app-id", fields["appId"])
-            if status.get("appId") != fields["appId"]:
-                raise RuntimeError("待更新的小红书作品 ID 不匹配")
+        check_target(fields, invoke)
 
     def send_asset(key):
         result = invoke(*args(key), "--yes")

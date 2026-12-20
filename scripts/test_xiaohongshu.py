@@ -88,7 +88,7 @@ class MiniToolTest(unittest.TestCase):
         elif cmd == "config":
             val = {"categories": [{"code": "tools"}], "authorizations": [{"code": "storage"}]}
         elif cmd == "status":
-            val = {"appId": "known"}
+            val = {"appId": "known", "version": "0.9.9"}
         else:
             f = Path(args[args.index("--file") + 1])
             if cmd == "upload":
@@ -139,3 +139,58 @@ class MiniToolTest(unittest.TestCase):
                 xhs.once(["test"], "pkg", "abc", interrupted)
             with self.assertRaisesRegex(RuntimeError, "未确认"):
                 xhs.once(["test"], "pkg", "abc", interrupted)
+
+    def test_duplicate_on_next_page_before_upload(self):
+        self.cfg.pop("id", None)
+
+        def paged(args, base):
+            if args[1] != "list":
+                return self.stub(args, base)
+            page = int(args[args.index("--page-num") + 1])
+            name = "其他" if page == 1 else self.cfg["title"]
+            return {"ok": True, "data": {"total": 2, "apps": [
+                {"appId": str(page), "appName": name}]}}
+
+        with patch("xiaohongshu.executable", return_value=["red"]), patch("upload.cli", paged):
+            with self.assertRaisesRegex(ValueError, "已有同名"):
+                self.prepare(upload=True, submit=True)
+        self.assertFalse(self.writes)
+
+    def test_version_order(self):
+        status = {"appId": "known", "version": "1.9.5"}
+        for version in ["1.9.5", "1.8.20"]:
+            with self.assertRaises(ValueError):
+                xhs.check_target(dict(appId="known", version=version), lambda *a: status)
+        xhs.check_target(dict(appId="known", version="1.10.0"), lambda *a: status)
+
+    def test_wsl_file_arguments(self):
+        command = ["wsl.exe", "-d", "dev", "--exec", "/opt/red"]
+        for path in [self.root / "测试 空格.zip", self.root / "request.json"]:
+            with patch("xiaohongshu.subprocess.check_output", return_value=b"/mnt/c/file name\n") as call:
+                argv = xhs.arguments(command, ["upload", "--file", str(path), "--dry-run"])
+            self.assertEqual(call.call_args.args[0][-1], str(path.resolve()))
+            self.assertEqual(argv[argv.index("--file") + 1], "/mnt/c/file name")
+            self.assertEqual(argv[-1], "--json")
+            self.assertNotIn("--yes", argv)
+
+    def test_status_omits_private_fields(self):
+        from xhs import summary
+        self.assertEqual(summary(dict(statusText="审核中", private="x", appId="a")),
+                         dict(statusText="审核中", appId="a"))
+
+    def test_receipt_lock_does_not_repeat_submission(self):
+        sender = unittest.mock.Mock(return_value={"appId": "test"})
+        replace = Path.replace
+        attempts = []
+
+        def locked(tmp, target):
+            attempts.append(tmp)
+            if len(attempts) == 1:
+                raise PermissionError()
+            return replace(tmp, target)
+
+        with patch("upload.Path.home", return_value=self.root), patch.object(Path, "replace", locked):
+            for _ in range(2):
+                self.assertEqual(xhs.once(["test"], "submit", "a", sender)["appId"], "test")
+        sender.assert_called_once()
+        self.assertEqual(len(attempts), 2)

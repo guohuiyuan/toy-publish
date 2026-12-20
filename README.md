@@ -46,6 +46,33 @@ python scripts/upload.py publish.json xhs --cli-check
 python scripts/upload.py publish.json xhs --cli-check --preview
 ```
 
+### 查询账号与作品
+
+以下命令在技能目录运行。查询无需提供 ZIP。列表自动翻页，按作品显示版本、审核状态及退回原因。
+
+```powershell
+python scripts/xhs.py whoami
+python scripts/xhs.py list
+python scripts/xhs.py status --app-id <作品ID>
+python scripts/xhs.py config
+```
+
+首次登录或登录失效时运行 `python scripts/xhs.py login`，小红书 App 扫码后输入同一终端显示的授权码。不要向他人发送二维码、授权码或认证响应。
+
+Windows 也可调用已安装在 WSL 内的管理版。用 WSL 内的 `command -v redminitool` 确认绝对路径，并确保非交互执行时可找到 Node。在 Windows 用户目录的 `.toy-publish/xhs-wsl.json` 写入本机配置，例如
+
+```json
+{"distro": "Ubuntu", "executable": "/usr/local/bin/redminitool"}
+```
+
+该配置仅放在本机，使用本人信任的可执行文件。设置后，管理命令和上传命令都通过同一发行版运行，文件路径由 `wslpath` 转换。移走配置可恢复原生 CLI。无需复制令牌或单独维护发布脚本。
+
+### 预检与提审
+
+提交审核前，脚本查询该账号的作品列表，遇到同名作品会停止新建。更新时先核对原作品 ID 和平台版本，新版本号应高于平台返回的版本。离线预检只校验文件和参数，不查询账号。每册独立发布时请使用独立标题和配置。
+
+学习类工具的示例可使用 `"categories": ["learning_education"]`。需要排行榜公开展示头像和昵称时，核对 `"authorizations": ["apiCloudStore"]`。以当前账号的 `config` 返回值和实际功能为准。若设备缺少榜单接口，应保留本地功能。大量配图可采用无损 WebP 和包内嵌入，提交前验证图片与原图一致。
+
 预检使用 CLI 的 `--dry-run`，不需要登录。实际操作前运行 `redminitool login`、`redminitool whoami --json`、`redminitool list --json` 核对账号和已有作品。可在配置写入 `creatorId` 校验目标账号。按需单独执行下列步骤。
 
 | 命令末尾参数 | 对应操作 |

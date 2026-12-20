@@ -1,6 +1,6 @@
 ---
 name: toy-publish
-description: 为 Bilibili Toy 、抖音小站（DouBridge）和小红书小工具（redminitool）准备互动作品工程、核验封面与游戏包、上传预览、查重和记录回执。用于上传或更新 Toy、抖音小站 Canvas 作品和小红书离线 H5 包。视频稿件走单独的视频流程。
+description: 为 Bilibili Toy 、抖音小站（DouBridge）和小红书小工具（redminitool）准备互动作品工程、核验封面与游戏包、上传预览、提审、查重、查版本和审核状态。用于上传或更新 Toy、抖音小站 Canvas 作品和小红书离线 H5 包。视频稿件走单独的视频流程。
 ---
 
 # 上传互动作品
@@ -26,10 +26,13 @@ description: 为 Bilibili Toy 、抖音小站（DouBridge）和小红书小工�
 
 ## 小红书小工具
 
-* 阅读 [README 的小红书流程](README.md#小红书小工具)。使用 `python <技能目录>/scripts/upload.py <publish.json> xhs` 检查离线 H5。包体不超过 10 MiB，解压不超过 30 MiB，最多 2000 条目。检查入口、静态首屏、无外链、版本兼容与权限降级。对照[官方开发者文档](https://miniapp-sandbox.xiaohongshu.com/minitool/guide)验证模拟器和目标手机。不要直接改名复用其他平台包。
-* 用 `--cli-check` 做离线预检。CLI 需支持管理功能。检查身份和目标版本，用户授权后才使用 `--upload`。仅预览用 `--upload --preview`，返回私有预览链接。上传文件不会创建工具。
-* 取得提审授权后，按平台配置核实类目、简介、封面、图标、版本、权限及新建或更新目标。先 `--cli-check --submit` 再 `--upload --submit`。不要猜测权限编码，勿为未授权的题库投稿。保留原许可和署名。提审后查状态，不能当作已经上线。
-* 未开放管理能力、登录目录异常、无法确认账号或授权时只做本地校验，报告具体原因。切勿复制凭据。小红书文件、预览和审核阶段各自保存回执，已完成阶段可复用。
+* 阅读 [README 的小红书流程](README.md#小红书小工具)。以下命令在技能目录执行。管理、预检和上传使用同一套 CLI。Windows 遇到 `fchmod EPERM` 时，先看本机是否配置 WSL，再按 README 设置。不要复制登录凭据。
+* 查询审核状态时只执行 `python scripts/xhs.py list` 或 `python scripts/xhs.py status --app-id <id>`，按作品名称、版本、`statusText` 和退回原因汇报。多册逐一核对。对比最新版时同时核对上传回执和包摘要。发布小工具与发布笔记分开处理。
+* 先用 `python scripts/xhs.py whoami` 核对账号。需要登录时运行 `python scripts/xhs.py login`，同时提供扫码入口、终端授权码和有效期，由用户在手机确认。不要打印完整认证响应。
+* 用 `python scripts/upload.py <publish.json> xhs` 检查离线包。根目录放唯一的 `index.html`，资源随包，压缩上限 10 MiB、解压 30 MiB、条目上限 2000。若大量图片通过本地检查却被上传端拒绝，核对错误与条目数，尝试无损压缩、合并资源或拆册。验证图文、入口、权限降级和[模拟器](https://miniapp-sandbox.xiaohongshu.com/minitool/guide)。
+* 用 `python scripts/xhs.py config` 核对项目类目和权限。排行榜仅在客户端支持所需接口时展示，按需申请头像昵称权限。用模拟接口验证计分与降级，区分本地结果和真实线上排名。多册各有独立 appId，分别建配置和核对榜单。
+* 先查列表。新建省略 `id`，更新使用原 appId 填写 `id` 并递增 `version`。在本地检查命令后加 `--cli-check --preview` 或 `--cli-check --submit` 做相应预检。获得相应授权后才把 `--cli-check` 换成 `--upload`。只加 `--upload` 仅上传文件。收到 appId 后查询状态，保留回执，避免重复投稿。
+* 核对作品授权范围和署名。自有整理成果与第三方题目、解析、插图和分类分别标注许可。只获免费发布许可时保留原许可，不据此改授开源协议。
 
 ## 抖音话题
 
